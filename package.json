@@ -1,0 +1,14 @@
+{
+  "name": "video-crop-tool",
+  "version": "1.0.0",
+  "description": "Bulk Video Cropping Web Tool",
+  "private": true,
+  "scripts": {
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && npm run dev",
+    "install:all": "cd frontend && npm install && cd ../backend && npm install"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
