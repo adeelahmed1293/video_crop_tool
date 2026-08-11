@@ -1,12 +1,16 @@
 import ffmpeg from 'fluent-ffmpeg';
 import ffmpegStatic from 'ffmpeg-static';
+import ffprobeStatic from 'ffprobe-static';
 import path from 'path';
 import fs from 'fs';
 import { CropConfig, ExportSettings } from '../types';
 
-// Point fluent-ffmpeg to the bundled static binary
+// Point fluent-ffmpeg to the bundled static binaries
 if (ffmpegStatic) {
   ffmpeg.setFfmpegPath(ffmpegStatic);
+}
+if (ffprobeStatic && ffprobeStatic.path) {
+  ffmpeg.setFfprobePath(ffprobeStatic.path);
 }
 
 const THUMBNAILS_DIR = path.join(__dirname, '../../thumbnails');
