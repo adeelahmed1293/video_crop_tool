@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useVideoStore, ExportSettings } from '@/store/videoStore';
-import { API_BASE, formatDuration, formatFileSize } from '@/lib/cropMath';
+import { API_BASE, formatDuration, formatFileSize, isGradeActive, GRADE_PRESETS, LUT_NAMES } from '@/lib/cropMath';
 
 export default function ReviewPage() {
   const router = useRouter();
@@ -16,6 +16,7 @@ export default function ReviewPage() {
     applySameCropToAll,
     sharedCrop,
     getCropForVideo,
+    getGradeForVideo,
   } = useVideoStore();
 
   const [isExporting, setIsExporting] = useState(false);
@@ -32,9 +33,12 @@ export default function ReviewPage() {
       const videosPayload = videosWithCrop.map(v => ({
         id: v.id,
         filename: v.filename,
+        originalName: v.originalName,
         width: v.width,
         height: v.height,
+        durationSec: v.durationSec,
         crop: getCropForVideo(v.id)!,
+        grade: getGradeForVideo(v.id),
       }));
 
       const res = await fetch(`${API_BASE}/export/batch`, {
@@ -108,6 +112,13 @@ export default function ReviewPage() {
             <div className="space-y-2">
               {videosWithCrop.map((video) => {
                 const crop = getCropForVideo(video.id);
+                const grade = getGradeForVideo(video.id);
+                const gradeActive = isGradeActive(grade);
+                const gradeLabel = gradeActive
+                  ? grade?.lut
+                    ? `LUT: ${LUT_NAMES.find(l => l.value === grade.lut)?.label || grade.lut}`
+                    : GRADE_PRESETS.find(p => p.value === grade?.preset)?.label
+                  : null;
                 return (
                   <div
                     key={video.id}
@@ -148,9 +159,16 @@ export default function ReviewPage() {
                     {/* Crop info */}
                     {crop && (
                       <div className="text-right shrink-0">
-                        <span className="text-xs font-medium text-violet-300 bg-violet-500/10 border border-violet-500/20 px-2 py-1 rounded-full">
-                          {crop.aspectRatio}
-                        </span>
+                        <div className="flex items-center gap-1.5 justify-end">
+                          <span className="text-xs font-medium text-violet-300 bg-violet-500/10 border border-violet-500/20 px-2 py-1 rounded-full">
+                            {crop.aspectRatio}
+                          </span>
+                          {gradeActive && gradeLabel && (
+                            <span className="text-xs font-medium text-fuchsia-300 bg-fuchsia-500/10 border border-fuchsia-500/20 px-2 py-1 rounded-full">
+                              {gradeLabel}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-gray-600 mt-1">
                           {Math.round(crop.xPct * video.width)},{Math.round(crop.yPct * video.height)} →{' '}
                           {Math.round(crop.wPct * video.width)}×{Math.round(crop.hPct * video.height)}px

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useVideoStore, VideoItem } from '@/store/videoStore';
-import { API_BASE, formatDuration } from '@/lib/cropMath';
+import { API_BASE, formatDuration, isGradeActive } from '@/lib/cropMath';
 
 interface VideoSidebarListProps {
   onCopyFromPrevious: () => void;
@@ -99,6 +99,9 @@ function VideoListItem({
         <div className="flex items-center gap-1.5 mt-0.5">
           <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
           <span className={`text-[10px] ${sc.color}`}>{sc.label}</span>
+          {isGradeActive(video.grade) && (
+            <span className="text-[10px] text-fuchsia-400">· FX</span>
+          )}
         </div>
       </div>
 

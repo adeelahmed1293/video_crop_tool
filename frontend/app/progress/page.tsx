@@ -153,8 +153,8 @@ export default function ProgressPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     {status === 'done' && progress?.outputUrl && (
                       <a
-                        href={`${API_BASE}/download/file/${video.id}_cropped.${exportSettings.outputFormat}`}
-                        download
+                        href={`${API_BASE}/download/file/${video.id}_cropped.${exportSettings.outputFormat}?name=${encodeURIComponent(video.originalName)}`}
+                        download={video.originalName}
                         className="text-xs text-violet-400 hover:text-violet-300 transition-colors"
                       >
                         ↓ Download

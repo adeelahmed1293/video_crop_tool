@@ -4,6 +4,10 @@ import path from 'path';
 import uploadRouter from './routes/upload';
 import exportRouter from './routes/export';
 import downloadRouter from './routes/download';
+import { ensureLuts } from './services/lutGenerator';
+
+// Ensure bundled LUT files exist for color grading
+ensureLuts();
 
 const app = express();
 const PORT = process.env.PORT || 3001;

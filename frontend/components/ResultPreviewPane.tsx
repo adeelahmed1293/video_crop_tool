@@ -8,6 +8,7 @@ interface ResultPreviewPaneProps {
   cropBox: CropBox;
   playerWidth: number;
   playerHeight: number;
+  cssFilter?: string;
 }
 
 export default function ResultPreviewPane({
@@ -15,6 +16,7 @@ export default function ResultPreviewPane({
   cropBox,
   playerWidth,
   playerHeight,
+  cssFilter = 'none',
 }: ResultPreviewPaneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
@@ -75,7 +77,7 @@ export default function ResultPreviewPane({
           width={Math.round(previewW * 2)}
           height={Math.round(previewH * 2)}
           className="w-full h-full"
-          style={{ imageRendering: 'crisp-edges' }}
+          style={{ imageRendering: 'crisp-edges', filter: cssFilter }}
         />
       </div>
       <p className="text-center text-xs text-gray-600 mt-1.5">

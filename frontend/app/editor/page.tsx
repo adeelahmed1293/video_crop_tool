@@ -9,6 +9,7 @@ import {
   computeAspectHeight,
   computeAspectWidth,
   clampCropBox,
+  buildCssFilter,
   API_BASE,
 } from '@/lib/cropMath';
 import CropOverlay, { CropBox } from '@/components/CropOverlay';
@@ -17,6 +18,8 @@ import CropNumericInputs from '@/components/CropNumericInputs';
 import Filmstrip from '@/components/Filmstrip';
 import ResultPreviewPane from '@/components/ResultPreviewPane';
 import VideoSidebarList from '@/components/VideoSidebarList';
+import ColorGradePanel from '@/components/ColorGradePanel';
+import { defaultColorGrade, ColorGrade } from '@/store/videoStore';
 
 export default function EditorPage() {
   const router = useRouter();
@@ -26,6 +29,8 @@ export default function EditorPage() {
     applySameCropToAll,
     setCrop,
     getCropForVideo,
+    setGrade,
+    getGradeForVideo,
     setApplySameCropToAll,
     setActiveVideoId,
   } = useVideoStore();
@@ -208,6 +213,17 @@ export default function EditorPage() {
   const allCropped = videos.every(v => v.crop !== null);
   const croppedCount = videos.filter(v => v.crop !== null).length;
 
+  const activeGrade = activeVideo ? (getGradeForVideo(activeVideo.id) ?? defaultColorGrade()) : null;
+  const cssFilter = buildCssFilter(activeGrade);
+
+  const handleGradeChange = useCallback(
+    (g: ColorGrade) => {
+      if (!activeVideo) return;
+      setGrade(activeVideo.id, g);
+    },
+    [activeVideo, setGrade]
+  );
+
   if (!activeVideo) return null;
 
   const effectiveAspectRatio =
@@ -308,6 +324,7 @@ export default function EditorPage() {
                 ref={videoRef}
                 src={`${API_BASE}${activeVideo.sourceUrl}`}
                 className="block w-full h-full"
+                style={{ filter: cssFilter }}
                 onLoadedMetadata={handleVideoLoaded}
                 onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime || 0)}
                 onPlay={() => setIsPlaying(true)}
@@ -405,6 +422,18 @@ export default function EditorPage() {
                 cropBox={cropBox}
                 playerWidth={playerSize.w}
                 playerHeight={playerSize.h}
+                cssFilter={cssFilter}
+              />
+            )}
+
+            <div className="h-px bg-white/5" />
+
+            {/* Color & Effects */}
+            {activeGrade && (
+              <ColorGradePanel
+                grade={activeGrade}
+                durationSec={activeVideo.durationSec}
+                onChange={handleGradeChange}
               />
             )}
 

@@ -36,10 +36,13 @@ router.post('/batch', express.json(), async (req, res) => {
     videoJobs.push({
       id: v.id,
       filename: v.filename,
+      originalName: v.originalName,
       inputPath: path.join(UPLOADS_DIR, matchingFile),
       crop: v.crop,
+      grade: v.grade || null,
       sourceWidth: v.width,
       sourceHeight: v.height,
+      durationSec: v.durationSec || 0,
     });
   }
 

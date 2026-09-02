@@ -65,6 +65,7 @@ desktop.ini
 backend/uploads/
 backend/outputs/
 backend/thumbnails/
+backend/luts/
 
 # ============================
 # Package manager locks (keep one)

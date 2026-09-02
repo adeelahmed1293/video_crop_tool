@@ -3,7 +3,8 @@ import ffmpegStatic from 'ffmpeg-static';
 import ffprobeStatic from 'ffprobe-static';
 import path from 'path';
 import fs from 'fs';
-import { CropConfig, ExportSettings } from '../types';
+import { CropConfig, ExportSettings, ColorGrade } from '../types';
+import { buildColorFilterChain } from './colorFilters';
 
 // Point fluent-ffmpeg to the bundled static binaries
 if (ffmpegStatic) {
@@ -159,6 +160,8 @@ export function cropVideo(
   sourceWidth: number,
   sourceHeight: number,
   settings: ExportSettings,
+  grade: ColorGrade | null,
+  durationSec: number,
   onProgress: (percent: number) => void
 ): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -170,6 +173,12 @@ export function cropVideo(
 
     // Build vf filter chain
     let vfFilter = `crop=${w}:${h}:${x}:${y}`;
+
+    // Append color grading / look filters
+    if (grade) {
+      const gradeChain = buildColorFilterChain(grade, durationSec);
+      if (gradeChain) vfFilter += `,${gradeChain}`;
+    }
 
     // If forced output resolution is specified, add scale filter
     if (settings.outputResolution) {

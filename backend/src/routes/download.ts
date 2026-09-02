@@ -33,9 +33,9 @@ router.get('/zip/:batchId', (req, res) => {
     const zip = new AdmZip();
 
     for (const filePath of existingPaths) {
-      const filename = path.basename(filePath);
-      console.log(`[ZIP] Adding: ${filename} (${filePath})`);
-      zip.addLocalFile(filePath, '', filename);
+      const originalName = jobQueue.getOriginalName(filePath);
+      console.log(`[ZIP] Adding: ${originalName} (${filePath})`);
+      zip.addLocalFile(filePath, '', originalName);
     }
 
     const zipBuffer = zip.toBuffer();
@@ -70,7 +70,11 @@ router.get('/file/:filename', (req, res) => {
     return;
   }
 
-  res.download(filePath, filename, (err) => {
+  // Use original name from query param, fall back to lookup, then disk name
+  const queryName = typeof req.query.name === 'string' ? req.query.name : null;
+  const downloadName = queryName || jobQueue.getOriginalName(filePath) || filename;
+
+  res.download(filePath, downloadName, (err) => {
     if (err && !res.headersSent) {
       console.error('[Download] File send error:', err.message);
       res.status(500).json({ error: 'Failed to send file' });

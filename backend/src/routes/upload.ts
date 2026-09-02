@@ -78,6 +78,7 @@ router.post('/', upload.array('videos', 100), async (req, res) => {
         height,
         thumbnails,
         crop: null,
+        grade: null,
         status: 'uploaded',
         fileSizeBytes: file.size,
         mimeType: file.mimetype,

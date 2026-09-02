@@ -1,4 +1,4 @@
-import { CropConfig } from '@/store/videoStore';
+import { CropConfig, ColorGrade, GradePreset } from '@/store/videoStore';
 
 const API_BASE = 'http://localhost:3001';
 
@@ -136,5 +136,144 @@ export const ASPECT_RATIOS = [
   { label: '21:9', value: '21:9', description: 'Cinematic' },
   { label: 'Custom', value: 'custom', description: 'Free-form' },
 ];
+
+export const GRADE_PRESETS: { value: GradePreset; label: string; description: string }[] = [
+  { value: 'none', label: 'None', description: 'No preset' },
+  { value: 'bw', label: 'B&W', description: 'Black & white' },
+  { value: 'sepia', label: 'Sepia', description: 'Warm brown tone' },
+  { value: 'vintage', label: 'Vintage', description: 'Faded film look' },
+  { value: 'cinematic', label: 'Cinematic', description: 'Teal & orange' },
+  { value: 'vhs', label: 'VHS', description: 'Retro tape look' },
+  { value: 'glow', label: 'Glow', description: 'Soft bloom' },
+  { value: 'dreamy', label: 'Dreamy', description: 'Soft & bright' },
+  { value: 'lightleak', label: 'Light Leak', description: 'Warm wash' },
+];
+
+export const LUT_NAMES = [
+  { value: 'filmic', label: 'Filmic' },
+  { value: 'teal_orange', label: 'Teal & Orange' },
+  { value: 'vintage_fade', label: 'Vintage Fade' },
+  { value: 'moody', label: 'Moody' },
+  { value: 'vibrant', label: 'Vibrant' },
+];
+
+/**
+ * Convert a ColorGrade into a CSS filter string for a live, in-browser
+ * approximation of the final ffmpeg output. Grain/vignette/LUT are only
+ * approximated — the exported video uses the real ffmpeg filters.
+ */
+export function buildCssFilter(grade: ColorGrade | null | undefined): string {
+  if (!grade || !grade.enabled) return 'none';
+
+  const f: string[] = [];
+
+  // Exposure & brightness (multiplicative)
+  const exposure = Math.pow(2, (grade.exposure / 100) * 1.2);
+  const brightness = 1 + (grade.brightness / 100) * 0.5;
+  f.push(`brightness(${(exposure * brightness).toFixed(3)})`);
+
+  f.push(`contrast(${(1 + (grade.contrast / 100) * 0.6).toFixed(3)})`);
+  f.push(`saturate(${(1 + (grade.saturation / 100) * 1.5).toFixed(3)})`);
+
+  // Temperature — approximate warm/cool via sepia + hue rotation
+  if (grade.temperature !== 0) {
+    const warm = grade.temperature > 0;
+    const mag = Math.min(1, Math.abs(grade.temperature) / 100);
+    f.push(`sepia(${((warm ? 0.45 : 0.15) * mag).toFixed(3)})`);
+    f.push(`hue-rotate(${(warm ? -1 : 1) * mag * 8}deg)`);
+  }
+
+  if (grade.blur > 0) {
+    f.push(`blur(${((grade.blur / 100) * 4).toFixed(2)}px)`);
+  }
+
+  switch (grade.preset) {
+    case 'bw':
+      f.push('grayscale(1)');
+      break;
+    case 'sepia':
+      f.push('sepia(0.85)');
+      break;
+    case 'vintage':
+      f.push('sepia(0.35) contrast(0.9) saturate(0.8)');
+      break;
+    case 'cinematic':
+      f.push('contrast(1.12) saturate(1.05)');
+      break;
+    case 'vhs':
+      f.push('contrast(1.08) saturate(1.35) hue-rotate(4deg)');
+      break;
+    case 'glow':
+      f.push('brightness(1.06) saturate(1.08)');
+      break;
+    case 'dreamy':
+      f.push('brightness(1.05) saturate(1.12) blur(0.3px)');
+      break;
+    case 'lightleak':
+      f.push('sepia(0.35) brightness(1.06) saturate(1.15) contrast(0.94)');
+      break;
+  }
+
+  // LUT — rough approximation only
+  if (grade.lut) {
+    const lutMap: Record<string, string> = {
+      filmic: 'contrast(1.04) saturate(1.05) sepia(0.06)',
+      teal_orange: 'contrast(1.06) saturate(1.12) hue-rotate(-4deg)',
+      vintage_fade: 'contrast(0.9) saturate(0.78) sepia(0.22)',
+      moody: 'contrast(1.1) saturate(0.92) brightness(0.96)',
+      vibrant: 'saturate(1.35) contrast(1.03)',
+    };
+    const approx = lutMap[grade.lut];
+    if (approx) {
+      // Cross-fade between the approximation and neutral by intensity
+      const t = grade.lutIntensity / 100;
+      const steps = approx.split(' ');
+      f.push(...steps.map((s) => blendFilterToken(s, t)));
+    }
+  }
+
+  return f.join(' ');
+}
+
+/**
+ * Blend a CSS filter token (e.g. "saturate(1.35)") toward neutral by factor t.
+ */
+function blendFilterToken(token: string, t: number): string {
+  const m = token.match(/^(\w+)\(([\d.-]+)(\w*)\)$/);
+  if (!m) return token;
+  const [, fn, valStr, unit] = m;
+  const v = parseFloat(valStr);
+  if (fn === 'grayscale' || fn === 'sepia' || fn === 'blur' || fn === 'brightness') {
+    // neutral = 0 for grayscale/sepia/blur, 1 for brightness
+    const neutral = fn === 'brightness' ? 1 : 0;
+    const out = neutral + (v - neutral) * t;
+    return `${fn}(${out.toFixed(3)}${unit})`;
+  }
+  if (fn === 'contrast' || fn === 'saturate' || fn === 'hue-rotate') {
+    const neutral = 1;
+    const out = neutral + (v - neutral) * t;
+    return `${fn}(${out.toFixed(3)}${unit})`;
+  }
+  return token;
+}
+
+export function isGradeActive(grade: ColorGrade | null | undefined): boolean {
+  if (!grade || !grade.enabled) return false;
+  return (
+    grade.brightness !== 0 ||
+    grade.contrast !== 0 ||
+    grade.saturation !== 0 ||
+    grade.exposure !== 0 ||
+    grade.temperature !== 0 ||
+    grade.sharpness !== 0 ||
+    grade.vignette !== 0 ||
+    grade.blur !== 0 ||
+    grade.grain !== 0 ||
+    grade.fadeInSec !== 0 ||
+    grade.fadeOutSec !== 0 ||
+    grade.preset !== 'none' ||
+    grade.lut !== null
+  );
+}
 
 export { API_BASE };
